@@ -1,3 +1,4 @@
+import json
 import math
 
 import pytest
@@ -76,3 +77,30 @@ def test_missing_and_malformed(tmp_path):
 )
 def test_fmt(value, text):
     assert budget.fmt(value) == text
+
+
+def test_load_accepted(tmp_path):
+    path = tmp_path / "a.json"
+    assert not budget.load_accepted(None)
+    assert not budget.load_accepted(path)
+    path.write_text(json.dumps({"k": {"from": 2, "to": 2.5, "reason": "why"}}))
+    assert budget.load_accepted(path) == {"k": (2.0, 2.5, "why")}
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        [],
+        {"k": 3},
+        {"k": {"from": 2, "to": 3}},
+        {"k": {"from": 2, "to": 3, "reason": "r", "extra": 1}},
+        {"k": {"from": "2", "to": 3, "reason": "r"}},
+        {"k": {"from": 2, "to": True, "reason": "r"}},
+        {"k": {"from": 2, "to": 3, "reason": 4}},
+    ],
+)
+def test_load_accepted_malformed(tmp_path, data):
+    path = tmp_path / "a.json"
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="a.json"):
+        budget.load_accepted(path)

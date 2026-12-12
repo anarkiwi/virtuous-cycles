@@ -306,3 +306,101 @@ def test_tighten_never_raises_budget_after_tolerated_rise(project):
     assert run("check") == 0
     put(project, {"f1": 2, "f2": 6, "g": 1}, {"a": 80})
     assert run("check") == 1
+
+
+def accept(root, entries):
+    path = root / "virtuous-cycles.toml"
+    path.write_text(
+        CONFIG.replace(
+            'budget = "budgets/cost.json"\n',
+            'budget = "budgets/cost.json"\naccepted = "budgets/cost.accepted.json"\n',
+        )
+    )
+    if entries is not None:
+        (root / "budgets/cost.accepted.json").write_text(json.dumps(entries))
+
+
+def loosen_f1(root, now):
+    git(root, "init", "-q")
+    run("tighten")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "budgets")
+    put(root, {"f1": now, "f2": 4, "g": 1}, {"a": 80})
+    data = json.loads((root / "budgets/cost.json").read_text())
+    data["budgets"]["f1"] = now
+    (root / "budgets/cost.json").write_text(json.dumps(data))
+
+
+def test_accepted_loosening_passes(project, capsys):
+    loosen_f1(project, 5)
+    accept(project, {"f1": {"from": 2, "to": 5, "reason": "joins two arms"}})
+    capsys.readouterr()
+    assert run("check", "--against", "HEAD") == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "cost: f1: budget loosened 2 -> 5, accepted: joins two arms",
+        "ok",
+    ]
+
+
+@pytest.mark.parametrize(
+    "entries,expected",
+    [
+        (
+            {"f1": {"from": 2, "to": 4, "reason": "r"}},
+            ["cost: f1: budget loosened 2 -> 5 since HEAD"],
+        ),
+        (
+            {"f2": {"from": 4, "to": 5, "reason": "r"}},
+            [
+                "cost: f1: budget loosened 2 -> 5 since HEAD",
+                "cost: f2: accepted loosening 4 -> 5 is stale against HEAD",
+            ],
+        ),
+        (
+            {"f1": {"from": 3, "to": 5, "reason": "r"}},
+            [
+                "cost: f1: budget loosened 2 -> 5 since HEAD",
+                "cost: f1: accepted loosening 3 -> 5 is stale against HEAD",
+            ],
+        ),
+        (None, ["cost: f1: budget loosened 2 -> 5 since HEAD"]),
+    ],
+)
+def test_unaccepted_loosening_fails(project, capsys, entries, expected):
+    loosen_f1(project, 5)
+    accept(project, entries)
+    capsys.readouterr()
+    assert run("-m", "cost", "check", "--against", "HEAD") == 1
+    assert capsys.readouterr().out.splitlines() == expected
+
+
+def test_accepted_entry_stale_once_merged(project, capsys):
+    loosen_f1(project, 5)
+    accept(project, {"f1": {"from": 2, "to": 5, "reason": "r"}})
+    git(project, "add", "-A")
+    git(project, "commit", "-qm", "loosen")
+    capsys.readouterr()
+    assert run("-m", "cost", "check", "--against", "HEAD") == 1
+    assert capsys.readouterr().out.splitlines() == [
+        "cost: f1: accepted loosening 2 -> 5 is stale against HEAD"
+    ]
+    (project / "budgets/cost.accepted.json").write_text("{}")
+    capsys.readouterr()
+    assert run("-m", "cost", "check", "--against", "HEAD") == 0
+
+
+def test_accepted_entry_stale_when_ref_lacks_budget(project, capsys):
+    git(project, "init", "-q")
+    (project / "README").write_text("x")
+    git(project, "add", "README")
+    git(project, "commit", "-qm", "init")
+    run("tighten")
+    accept(project, {"f1": {"from": 2, "to": 5, "reason": "r"}})
+    capsys.readouterr()
+    assert run("-m", "cost", "check", "--against", "HEAD") == 1
+    assert capsys.readouterr().out.splitlines() == [
+        "cost: f1: accepted loosening 2 -> 5 is stale against HEAD"
+    ]
+    accept(project, {})
+    capsys.readouterr()
+    assert run("-m", "cost", "check", "--against", "HEAD") == 0

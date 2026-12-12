@@ -30,7 +30,7 @@ value = "degree"
 ```sh
 virtuous-cycles tighten                 # record or ratchet budgets, drop gone keys
 virtuous-cycles check                   # non-zero if anything is worse or unbudgeted
-virtuous-cycles check --against origin/main   # also non-zero if a budget was loosened
+virtuous-cycles check --against origin/main   # also non-zero if a budget was loosened, unless accepted
 virtuous-cycles report [--json]         # value, budget and status per key
 ```
 
