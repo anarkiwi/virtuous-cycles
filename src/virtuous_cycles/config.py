@@ -21,6 +21,7 @@ class Metric:
     options: dict = field(default_factory=dict)
     limits: dict = field(default_factory=dict)
     tolerance: dict = field(default_factory=dict)
+    accepted: str | None = None
 
     def selected(self, values):
         """``values`` restricted to keys matching any ``select`` glob."""
@@ -75,6 +76,7 @@ def load(path):
             "options",
             "limits",
             "tolerance",
+            "accepted",
         }
         if unknown:
             raise ValueError(f"metric {i}: unknown fields {sorted(unknown)}")
@@ -85,6 +87,8 @@ def load(path):
         tolerance = number_table(i, m, "tolerance")
         if any(v < 0 for v in tolerance.values()):
             raise ValueError(f"metric {i}: tolerance values must be >= 0")
+        if not isinstance(m.get("accepted", ""), str):
+            raise ValueError(f"metric {i}: accepted must be a path")
         metric = Metric(
             name=m.get("name", m["adapter"]),
             adapter=m["adapter"],
@@ -94,6 +98,7 @@ def load(path):
             options=dict(m.get("options", {})),
             limits=limits,
             tolerance=tolerance,
+            accepted=m.get("accepted"),
         )
         if metric.direction not in DIRECTIONS:
             raise ValueError(f"{metric.name}: direction must be one of {DIRECTIONS}")

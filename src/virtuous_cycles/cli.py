@@ -63,24 +63,43 @@ def budget_at(ref, path):
     return data.get("direction"), budget.parse(data, None, f"{ref}:{path.name}")
 
 
+def check_against(metric, ref, current):
+    """Accepted notes and failures for budgets loosened since ``ref``.
+
+    A loosening passes only if ``metric.accepted`` lists its key with the
+    same from and to; an entry that accepts no loosening is stale.
+    """
+    accepted = budget.load_accepted(metric.accepted)
+    notes, failures = [], []
+    direction, old_budgets = budget_at(ref, metric.budget) or (metric.direction, {})
+    if direction != metric.direction:
+        failures.append(f"{metric.name}: direction changed since {ref}")
+    loose = budget.loosened(old_budgets, current, metric.direction)
+    for k, (was, now) in sorted(loose.items()):
+        line = f"{metric.name}: {k}: budget loosened {budget.fmt(was)} -> {budget.fmt(now)}"
+        if accepted.get(k, (None, None, None))[:2] == (was, now):
+            notes.append(f"{line}, accepted: {accepted[k][2]}")
+        else:
+            failures.append(f"{line} since {ref}")
+    for k, (was, now, _) in sorted(accepted.items()):
+        if k not in loose or loose[k][0] != was:
+            failures.append(
+                f"{metric.name}: {k}: accepted loosening {budget.fmt(was)} -> "
+                f"{budget.fmt(now)} is stale against {ref}"
+            )
+    return notes, failures
+
+
 def cmd_check(args, metrics):
     """Fail on values over limit or budget, unbudgeted keys, or loosened budgets."""
     failures, values = [], measure(metrics, args.quiet)
     for m in metrics:
         current = budget.load(m.budget, m.direction)
         if args.against:
-            old = budget_at(args.against, m.budget)
-            if old is not None:
-                direction, old_budgets = old
-                if direction != m.direction:
-                    failures.append(f"{m.name}: direction changed since {args.against}")
-                for k, (was, now) in sorted(
-                    budget.loosened(old_budgets, current, m.direction).items()
-                ):
-                    failures.append(
-                        f"{m.name}: {k}: budget loosened {budget.fmt(was)} -> "
-                        f"{budget.fmt(now)} since {args.against}"
-                    )
+            notes, loose = check_against(m, args.against, current)
+            for note in notes:
+                print(note)
+            failures += loose
         for k, v, b, status in rows(m, values[m.name], current):
             if status == "over":
                 failures.append(
@@ -168,7 +187,9 @@ def parser():
     sub = p.add_subparsers(dest="cmd", required=True)
     check = sub.add_parser("check", help="fail if any value is worse than budget")
     check.add_argument(
-        "--against", metavar="REF", help="also fail on budgets looser than at REF"
+        "--against",
+        metavar="REF",
+        help="also fail on budgets looser than at REF, unless accepted",
     )
     sub.add_parser("tighten", help="ratchet budgets to current values")
     report = sub.add_parser("report", help="print values against budgets")

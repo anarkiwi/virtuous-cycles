@@ -74,6 +74,29 @@ def loosened(old, new, direction):
     }
 
 
+def load_accepted(path):
+    """Accepted loosenings: key to ``(from, to, reason)``; a missing file is none."""
+    if path is None or not Path(path).exists():
+        return {}
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"{path}: not an accepted-loosenings file")
+    out = {}
+    for k, e in data.items():
+        if (
+            not isinstance(e, dict)
+            or e.keys() != {"from", "to", "reason"}
+            or not isinstance(e["reason"], str)
+            or any(
+                isinstance(e[f], bool) or not isinstance(e[f], (int, float))
+                for f in ("from", "to")
+            )
+        ):
+            raise ValueError(f"{path}: {k}: needs numeric from and to, and a reason")
+        out[str(k)] = (float(e["from"]), float(e["to"]), e["reason"])
+    return out
+
+
 def merge(base, ours, theirs, direction):
     """Three-way merge keeping the stricter budget per key.
 

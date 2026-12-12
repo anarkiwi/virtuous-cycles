@@ -119,3 +119,11 @@ def test_regressed_bound_lower_and_higher():
 def test_invalid_tolerance(tmp_path, tol):
     with pytest.raises(ValueError, match="tolerance"):
         config.load(write(tmp_path, ONE + tol))
+
+
+def test_accepted_path(tmp_path):
+    assert load_one(tmp_path, ONE).accepted is None
+    m = load_one(tmp_path, ONE + 'accepted = "budgets/b.accepted.json"\n')
+    assert m.accepted == "budgets/b.accepted.json"
+    with pytest.raises(ValueError, match="accepted must be a path"):
+        config.load(write(tmp_path, ONE + "accepted = 3\n"))
