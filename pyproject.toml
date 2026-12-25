@@ -12,7 +12,7 @@ requires-python = ">=3.11"
 dependencies = ["tqdm>=4.66"]
 
 [project.optional-dependencies]
-py-cost = ["mypy>=2.4.1,<2.5"]
+py-cost = ["mypy>=2.4.1,<2.6"]
 
 [project.scripts]
 virtuous-cycles = "virtuous_cycles.cli:main"
