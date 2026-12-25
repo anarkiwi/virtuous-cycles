@@ -4,5 +4,5 @@ pytest==9.2.0
 pytest-cov==7.1.0
 pytest-xdist==3.9.0
 tqdm==4.70.1
-mypy==2.4.1
+mypy==2.5.0
 pysayme==0.4.0
