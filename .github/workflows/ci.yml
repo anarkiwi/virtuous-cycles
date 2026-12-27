@@ -68,3 +68,13 @@ jobs:
           tags: vc-cxx-cost:latest
           cache-from: type=gha,scope=cxx
       - run: docker run --rm vc-cxx-cost:latest --help
+
+  ci:
+    if: always()
+    needs: [test, infer-fixture, cxx-cost]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
