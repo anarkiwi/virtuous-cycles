@@ -216,14 +216,16 @@ def anon(tag, **options):
 
 
 @pytest.mark.parametrize("tag", sorted(CHECKOUTS))
-def test_same_source_same_keys_from_any_checkout(tag):
+def test_same_source_same_keys_from_any_checkout(tag, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
     assert anon(tag, source_root=CHECKOUTS[tag]) == CANONICAL
     assert anon(tag, source_root="/elsewhere") == CANONICAL
     assert anon(tag) == CANONICAL
 
 
 @pytest.mark.parametrize("tag", sorted(CHECKOUTS))
-def test_reachability_runs_on_raw_names(tag):
+def test_reachability_runs_on_raw_names(tag, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
     got = anon(tag, callgraph=str(ANON / f"procs-{tag}.txt"), roots=["lib::entry"])
     assert set(got) == {
         "lambda_anon.cpp:49::operator()",
