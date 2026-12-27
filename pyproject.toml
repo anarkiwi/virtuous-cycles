@@ -31,4 +31,9 @@ extension-pkg-allow-list = ["mypy"]
 disable = ["too-few-public-methods", "too-many-instance-attributes", "too-many-arguments", "too-many-positional-arguments"]
 
 [tool.pysayme]
-roots = ["src"]
+roots = ["src", "tests", "cxx-cost"]
+strict-roots = true
+strict-reasons = true
+
+[tool.pysayme.exclude]
+"tests/py_cost/pyfix/*" = "py-cost analysis inputs: the loop and call shapes are what the tests assert costs for"
