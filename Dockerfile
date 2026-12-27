@@ -22,7 +22,7 @@ ENTRYPOINT ["virtuous-cycles"]
 
 # vc-cxx-cost (cxx-cost/): clang 20 from Ubuntu 26.04, so the binary also runs
 # in any Ubuntu 26.04 image that installs the `cxx-base` packages.
-FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db AS cxx-base
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS cxx-base
 ARG LLVM_VERSION
 RUN apt-get update && apt-get install -y --no-install-recommends \
       libclang-cpp20=${LLVM_VERSION} libllvm20=${LLVM_VERSION} \
