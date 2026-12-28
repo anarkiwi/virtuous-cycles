@@ -1,5 +1,5 @@
 ARG LLVM_VERSION=1:20.1.8-2ubuntu8
-FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS base
+FROM python:3.15-slim AS base
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 \
     OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2
 RUN apt-get update && apt-get install -y --no-install-recommends git \
@@ -22,7 +22,7 @@ ENTRYPOINT ["virtuous-cycles"]
 
 # vc-cxx-cost (cxx-cost/): clang 20 from Ubuntu 26.04, so the binary also runs
 # in any Ubuntu 26.04 image that installs the `cxx-base` packages.
-FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db AS cxx-base
+FROM ubuntu:26.04 AS cxx-base
 ARG LLVM_VERSION
 RUN apt-get update && apt-get install -y --no-install-recommends \
       libclang-cpp20=${LLVM_VERSION} libllvm20=${LLVM_VERSION} \
